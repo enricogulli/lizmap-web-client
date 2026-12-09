@@ -18,4 +18,6 @@ with some extra keywords: backend, tests, test, translation, funders, important
 
 ### Changed
 
+* UI - Use Bootstrap Icons (SVG) for the main menu icons instead of the PNG sprite
+
 ### Backend

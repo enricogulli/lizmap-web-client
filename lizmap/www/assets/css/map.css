@@ -771,69 +771,80 @@ button.btn-primary:hover > [class*=" icon-"] {
 }
 
 /*
-CSS Sprite positions calculated via http://instantsprite.com/ using 20px images and 5px offset or https://draeton.github.io/stitches/
+Menu icons from Bootstrap Icons (MIT license, see ../svg/bootstrap-icons/LICENSE).
+Each icon is drawn as a mask filled with the background color,
+so the same SVG file is used for the normal and the active/hover states.
 */
-#mapmenu .nav-list > li.home .icon {
-  background-position: -25px 0;
+#mapmenu .nav-list > li:is(
+  .home,
+  .projects,
+  .metadata,
+  .switcher,
+  .legend,
+  .locate,
+  .print,
+  .dxfexport,
+  .measure,
+  .edition,
+  .geolocation,
+  .attributeLayers,
+  .permaLink,
+  .tooltip-layer,
+  .timemanager
+) .icon {
+  background-image: none;
+  background-color: white;
+  mask-size: 18px 18px;
+  mask-position: center center;
+  mask-repeat: no-repeat;
 }
 
-#mapmenu .nav-list > li.home.active .icon,
-#mapmenu .nav-list > li.home a:hover .icon {
-  background-position: -0 0;
+#mapmenu .nav-list > li:is(
+  .home,
+  .projects,
+  .metadata,
+  .switcher,
+  .legend,
+  .locate,
+  .print,
+  .dxfexport,
+  .measure,
+  .edition,
+  .geolocation,
+  .attributeLayers,
+  .permaLink,
+  .tooltip-layer,
+  .timemanager
+):is(.active, :hover) .icon {
+  background-color: #333;
+}
+
+#mapmenu .nav-list > li.home .icon {
+  mask-image: url("../svg/bootstrap-icons/house-door-fill.svg");
 }
 
 #mapmenu .nav-list > li.projects .icon {
-  background-position: -925px 0;
-}
-
-#mapmenu .nav-list > li.projects.active .icon,
-#mapmenu .nav-list > li.projects a:hover .icon {
-  background-position: -900px 0;
+  mask-image: url("../svg/bootstrap-icons/folder.svg");
 }
 
 #mapmenu .nav-list > li.metadata .icon {
-  background-position: -125px 0;
-}
-
-#mapmenu .nav-list > li.metadata.active .icon,
-#mapmenu .nav-list > li.metadata a:hover .icon {
-  background-position: -100px 0;
+  mask-image: url("../svg/bootstrap-icons/info-lg.svg");
 }
 
 #mapmenu .nav-list > li.switcher .icon {
-  background-position: -75px 0;
-}
-
-#mapmenu .nav-list > li.switcher.active .icon,
-#mapmenu .nav-list > li.switcher a:hover .icon {
-  background-position: -50px 0;
+  mask-image: url("../svg/bootstrap-icons/layers-fill.svg");
 }
 
 #mapmenu .nav-list > li.legend .icon {
-  background-position: -75px 0;
-}
-
-#mapmenu .nav-list > li.legend.active .icon,
-#mapmenu .nav-list > li.legend a:hover .icon {
-  background-position: -50px 0;
+  mask-image: url("../svg/bootstrap-icons/layers-fill.svg");
 }
 
 #mapmenu .nav-list > li.locate .icon {
-  background-position: -175px 0;
-}
-
-#mapmenu .nav-list > li.locate.active .icon,
-#mapmenu .nav-list > li.locate a:hover .icon {
-  background-position: -150px 0;
+  mask-image: url("../svg/bootstrap-icons/signpost-2-fill.svg");
 }
 
 #mapmenu .nav-list > li.print .icon {
-  background-position: -375px 0;
-}
-
-#mapmenu .nav-list > li.print.active .icon,
-#mapmenu .nav-list > li.print a:hover .icon {
-  background-position: -350px 0;
+  mask-image: url("../svg/bootstrap-icons/printer-fill.svg");
 }
 
 /* Panoramax */
@@ -869,30 +880,15 @@ lizmap-panoramax .panoramax-viewer {
 
 /* DXF export */
 #mapmenu .nav-list > li.dxfexport .icon {
-  background-position: -1039px 0;
-}
-
-#mapmenu .nav-list > li.dxfexport.active .icon,
-#mapmenu .nav-list > li.dxfexport a:hover .icon {
-  background-position: -1014px 0;
+  mask-image: url("../svg/bootstrap-icons/file-earmark-arrow-down-fill.svg");
 }
 
 #mapmenu .nav-list > li.measure .icon {
-  background-position: -275px 0;
-}
-
-#mapmenu .nav-list > li.measure.active .icon,
-#mapmenu .nav-list > li.measure a:hover .icon {
-  background-position: -250px 0;
+  mask-image: url("../svg/bootstrap-icons/rulers.svg");
 }
 
 #mapmenu .nav-list > li.edition .icon {
-  background-position: -475px 0;
-}
-
-#mapmenu .nav-list > li.edition.active .icon,
-#mapmenu .nav-list > li.edition a:hover .icon {
-  background-position: -450px 0;
+  mask-image: url("../svg/bootstrap-icons/pencil-square.svg");
 }
 
 /* Change background color when edition is pending */
@@ -901,48 +897,23 @@ lizmap-panoramax .panoramax-viewer {
 }
 
 #mapmenu .nav-list > li.geolocation .icon {
-  background-position: -325px 0;
-}
-
-#mapmenu .nav-list > li.geolocation.active .icon,
-#mapmenu .nav-list > li.geolocation a:hover .icon {
-  background-position: -300px 0;
+  mask-image: url("../svg/bootstrap-icons/crosshair.svg");
 }
 
 #mapmenu .nav-list > li.attributeLayers .icon {
-  background-position: -525px 0;
-}
-
-#mapmenu .nav-list > li.attributeLayers.active .icon,
-#mapmenu .nav-list > li.attributeLayers a:hover .icon {
-  background-position: -500px 0;
+  mask-image: url("../svg/bootstrap-icons/table.svg");
 }
 
 #mapmenu .nav-list > li.permaLink .icon {
-  background-position: -675px 0;
-}
-
-#mapmenu .nav-list > li.permaLink.active .icon,
-#mapmenu .nav-list > li.permaLink a:hover .icon {
-  background-position: -650px 0;
+  mask-image: url("../svg/bootstrap-icons/share-fill.svg");
 }
 
 #mapmenu .nav-list > li.tooltip-layer .icon {
-  background-position: -775px 0;
-}
-
-#mapmenu .nav-list > li.tooltip-layer.active .icon,
-#mapmenu .nav-list > li.tooltip-layer a:hover .icon {
-  background-position: -750px 0;
+  mask-image: url("../svg/bootstrap-icons/chat-fill.svg");
 }
 
 #mapmenu .nav-list > li.timemanager .icon {
-  background-position: -625px 0;
-}
-
-#mapmenu .nav-list > li.timemanager.active .icon,
-#mapmenu .nav-list > li.timemanager a:hover .icon {
-  background-position: -600px 0;
+  mask-image: url("../svg/bootstrap-icons/clock.svg");
 }
 
 #mapmenu .nav-list > li.draw .icon{
