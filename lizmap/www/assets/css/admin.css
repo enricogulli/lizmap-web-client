@@ -306,17 +306,323 @@ table.lizmap_project_list tr td.lizmap-project-qgis-log pre {
 }
 
 
-/* List of users and groups */
+/* Rights management (jacl2db_admin module)
+   The module templates use jQuery UI tabs, DataTables with its Bootstrap 3
+   integration and the Jelix records-list tables: they are restyled here so
+   that they look like the Bootstrap 5 components of the other admin pages */
+
+/* Tabs "Groups" / "Users": same look as .nav-tabs */
+#rights-tabs.ui-tabs {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+#rights-tabs .ui-tabs-nav {
+    display: flex;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    border-radius: 0;
+    background: none;
+}
+
+#rights-tabs .ui-tabs-nav .ui-tabs-tab {
+    margin: 0 0 -1px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-top-left-radius: var(--bs-border-radius);
+    border-top-right-radius: var(--bs-border-radius);
+    background: none;
+}
+
+#rights-tabs .ui-tabs-nav .ui-tabs-anchor {
+    float: none;
+    display: block;
+    padding: 0.5rem 1rem;
+    color: var(--bs-link-color);
+    text-decoration: none;
+}
+
+#rights-tabs .ui-tabs-nav .ui-tabs-tab:not(.ui-tabs-active):hover {
+    border-color: var(--bs-secondary-bg) var(--bs-secondary-bg) var(--bs-border-color);
+}
+
+#rights-tabs .ui-tabs-nav .ui-tabs-active {
+    border-color: var(--bs-border-color) var(--bs-border-color) var(--bs-body-bg);
+    background: var(--bs-body-bg);
+}
+
+#rights-tabs .ui-tabs-nav .ui-tabs-active .ui-tabs-anchor {
+    color: var(--bs-body-color);
+    font-weight: bold;
+}
+
+#rights-tabs .ui-tabs-panel {
+    padding: 1rem 0;
+    color: inherit;
+}
+
+/* jQuery UI buttons: same look as .btn.btn-sm */
+#rights-tabs .ui-button,
+#rights-edit input[type="submit"] {
+    display: inline-block;
+    margin: 0 0.25rem 0.25rem 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-sm);
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-decoration: none;
+}
+
+#rights-tabs .ui-button:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+#rights-tabs .ui-tabs-panel > p:first-child > .ui-button:first-child,
+#rights-edit input[type="submit"] {
+    border-color: var(--color-contrasted-elements, #0d6efd);
+    background: var(--color-contrasted-elements, #0d6efd);
+    color: #fff;
+    font-size: var(--bs-body-font-size);
+}
+
+#rights-tabs .group-delete-link.ui-button {
+    border-color: var(--bs-danger);
+    color: var(--bs-danger);
+}
+
+#rights-tabs .group-delete-link.ui-button:hover {
+    background: var(--bs-danger);
+    color: #fff;
+}
+
+/* DataTables lists of groups and users */
+#groups-list_wrapper,
+#users-list_wrapper {
+    padding: 0;
+}
+
+#rights-tabs .dataTables_wrapper .row {
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+#rights-tabs .dataTables_length select,
+#rights-tabs .dataTables_filter input,
+#rights-tabs .list-filter-form select {
+    display: inline-block;
+    width: auto;
+    margin: 0 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-body-bg);
+    font-size: inherit;
+}
+
+#rights-tabs .dataTables_filter {
+    text-align: right;
+}
+
+#rights-tabs .list-filter-form {
+    margin: 0 0 0 1rem;
+}
+
+table#groups-list,
+table#users-list {
+    width: 100% !important;
+    margin: 0 0 0.5rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-collapse: collapse;
+}
+
+table#groups-list th,
+table#groups-list td,
+table#users-list th,
+table#users-list td {
+    padding: 0.5rem;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+    vertical-align: middle;
+}
+
+table#groups-list thead th,
+table#users-list thead th {
+    border-bottom-width: 2px;
+    background: var(--bs-tertiary-bg);
+}
+
+table#groups-list tbody tr,
+table#groups-list tbody tr.odd,
+table#groups-list tbody tr.even,
+table#users-list tbody tr,
+table#users-list tbody tr.odd,
+table#users-list tbody tr.even {
+    background-color: var(--bs-body-bg);
+}
+
+table#groups-list tbody tr:hover,
+table#users-list tbody tr:hover {
+    background-color: var(--bs-tertiary-bg);
+}
+
+/* DataTables pagination with the Bootstrap 3 markup */
+#rights-tabs .dataTables_paginate {
+    text-align: right;
+}
+
+#rights-tabs .dataTables_paginate .pagination {
+    display: inline-flex;
+    margin: 0;
+}
+
+#rights-tabs .dataTables_paginate .pagination > li.paginate_button {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+#rights-tabs .dataTables_paginate .pagination > li > a {
+    display: block;
+    margin-left: -1px;
+    padding: 0.25rem 0.75rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    color: var(--bs-link-color);
+    text-decoration: none;
+}
+
+#rights-tabs .dataTables_paginate .pagination > li:first-child > a {
+    border-top-left-radius: var(--bs-border-radius);
+    border-bottom-left-radius: var(--bs-border-radius);
+}
+
+#rights-tabs .dataTables_paginate .pagination > li:last-child > a {
+    border-top-right-radius: var(--bs-border-radius);
+    border-bottom-right-radius: var(--bs-border-radius);
+}
+
+#rights-tabs .dataTables_paginate .pagination > li.active > a {
+    position: relative;
+    z-index: 1;
+    border-color: var(--color-contrasted-elements, #0d6efd);
+    background: var(--color-contrasted-elements, #0d6efd);
+    color: #fff;
+}
+
+#rights-tabs .dataTables_paginate .pagination > li.disabled > a {
+    color: var(--bs-secondary-color);
+    pointer-events: none;
+}
+
+/* Tables of rights: all groups, one group, one user */
+table.records-list.jacl2-list,
+table.records-list.jacl2-list-user {
+    margin: 1rem 0;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    font-size: var(--bs-body-font-size);
+}
+
+table.records-list.jacl2-list thead,
+table.records-list.jacl2-list tfoot,
+table.records-list.jacl2-list-user thead,
+table.records-list.jacl2-list-user tfoot {
+    background: var(--bs-tertiary-bg);
+}
+
+table.records-list.jacl2-list thead th,
+table.records-list.jacl2-list-user thead th {
+    padding: 0.5rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    font-size: inherit;
+}
+
+table.records-list.jacl2-list tbody th,
+table.records-list.jacl2-list tbody td,
+table.records-list.jacl2-list tfoot th,
+table.records-list.jacl2-list tfoot td,
+table.records-list.jacl2-list-user tbody th,
+table.records-list.jacl2-list-user tbody td,
+table.records-list.jacl2-list-user tfoot th,
+table.records-list.jacl2-list-user tfoot td {
+    padding: 0.375rem 0.5rem;
+    border: 0;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+    font-size: inherit;
+    vertical-align: middle;
+}
+
+table.records-list.jacl2-list tbody th,
+table.records-list.jacl2-list-user tbody th {
+    font-weight: normal;
+}
+
+table.records-list.jacl2-list tbody tr.even,
+table.records-list.jacl2-list tbody tr.odd,
+table.records-list.jacl2-list-user tbody tr.even,
+table.records-list.jacl2-list-user tbody tr.odd {
+    background-color: var(--bs-body-bg);
+}
+
+table.records-list.jacl2-list tbody tr:hover,
+table.records-list.jacl2-list-user tbody tr:hover {
+    background: var(--bs-tertiary-bg) !important;
+}
+
+/* Titles of the groups of rights */
+table.records-list.jacl2-list tbody th h3,
+table.records-list.jacl2-list-user tbody th h3 {
+    margin: 0.5rem 0 0;
+    padding: 0.25rem 0;
+    background: none;
+    color: var(--color-contrasted-elements, inherit);
+    font-size: 1rem;
+    font-weight: bold;
+}
+
+table.records-list.jacl2-list select.right,
+table.records-list.jacl2-list-user select.right,
+table.records-list.jacl2-list-user #groupSelector {
+    padding: 0.125rem 0.25rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-sm);
+    background-color: var(--bs-body-bg);
+}
+
 .jacl2-list.jacl2-list-sticky-heads thead,
 .jacl2-list-user.jacl2-list-sticky-heads thead
 {
     top: 75px;
 }
 
-#groups-list_wrapper,
-#users-list_wrapper
-{
-    padding: 1em 0 1em 2em;
+table.records-list.jacl2-list-sticky-heads tbody th {
+    background: var(--bs-body-bg);
+}
+
+/* Legend below the tables of rights */
+#rights-edit + .legend ul,
+#rights-list + .legend ul,
+#rights-edit .legend ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+    list-style: none;
+}
+
+#rights-edit > div:last-child {
+    margin-top: 1rem;
 }
 
 .copy-to-clipboard {
