@@ -11,7 +11,24 @@ import { Utils } from '../modules/Utils.js';
 import { MapLayerLoadStatus } from '../modules/state/MapLayer.js';
 import { MEDIA_REGEX } from '../utils/Constants.js';
 
-import { html, render } from 'lit-html';
+import { html, svg, render } from 'lit-html';
+
+/** @import { LayerTreeItemState, LayerTreeGroupState } from '../modules/state/LayerTree.js' */
+
+/**
+ * Duration of the press on a layer or a group before dragging it, in milliseconds
+ * @type {number}
+ */
+const DRAG_HOLD_DELAY = 300;
+
+/**
+ * Pointer moves tolerated before the end of the press, in pixels
+ * @type {number}
+ */
+const DRAG_MOVE_TOLERANCE = 6;
+
+const ARROW_UP_ICON = svg`<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5 L5 3.5 L8 6.5"/></svg>`;
+const ARROW_DOWN_ICON = svg`<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 L5 6.5 L8 3.5"/></svg>`;
 
 /**
  * @class
@@ -23,6 +40,11 @@ export default class Treeview extends HTMLElement {
         super();
         this._itemNameSelected;
         this._clickTimestamp;
+        // Layers order edition
+        this._reorder = false;
+        this._press = null;
+        this._drag = null;
+        this._suppressClick = false;
     }
 
     connectedCallback() {
@@ -104,12 +126,13 @@ export default class Treeview extends HTMLElement {
 
         this._layerTemplate = (layer, parent) =>
             html`
-        <li data-testid="${layer.name}" class="${this._isVisible(layer) ? '' : 'not-visible'}">
+        <li data-testid="${layer.name}" class="${this._itemClass(layer, parent)}">
             ${layer.symbologyChildrenCount && layer.layerConfig.legendImageOption !== "disabled"
                 ? html`<div class="expandable ${layer.expanded ? 'expanded' : ''}" @click=${() => layer.expanded = !layer.expanded}></div>`
                 : ''
             }
-            <div class="${layer.checked ? 'checked' : ''} ${layer.type} ${layer.name === this._itemNameSelected ? 'selected' : ''}">
+            <div class="${layer.checked ? 'checked' : ''} ${layer.type} ${layer.name === this._itemNameSelected ? 'selected' : ''}"
+                @pointerdown=${(evt) => this._pressItem(evt, layer, parent)}>
                 <div class="loading ${layer.loadStatus === MapLayerLoadStatus.Loading ? 'spinner' : ''}"></div>
                 <input type="checkbox"
                     class="${parent.mutuallyExclusive ? 'rounded-checkbox' : ''}"
@@ -132,6 +155,7 @@ export default class Treeview extends HTMLElement {
                                 </a>`
                             : ''
                         }
+                        ${this._reorder ? this._moveButtonsTemplate(layer, parent) : ''}
                         <i class="icon-info-sign" @click=${() => this.itemNameSelected = layer.name}></i>
                     </div>
                 </div>
@@ -147,9 +171,10 @@ export default class Treeview extends HTMLElement {
 
         this._groupTemplate = (group, parent) =>
             html`
-        <li data-testid="${group.name}" class="${this._isVisible(group) ? '' : 'not-visible'}">
+        <li data-testid="${group.name}" class="${this._itemClass(group, parent)}">
             <div class="expandable ${group.expanded ? 'expanded' : ''}" @click=${() => group.expanded = !group.expanded}></div>
-            <div class="${group.checked ? 'checked' : ''} ${group.type} ${group.name === this._itemNameSelected ? 'selected' : ''}">
+            <div class="${group.checked ? 'checked' : ''} ${group.type} ${group.name === this._itemNameSelected ? 'selected' : ''}"
+                @pointerdown=${(evt) => this._pressItem(evt, group, parent)}>
                 ${mainLizmap.initialConfig.options.hideGroupCheckbox
                     ? ''
                     : html`<input type="checkbox" class="${parent.mutuallyExclusive ? 'rounded-checkbox' : ''}"
@@ -176,6 +201,7 @@ export default class Treeview extends HTMLElement {
                                 </a>`
                             : ''
                         }
+                        ${this._reorder ? this._moveButtonsTemplate(group, parent) : ''}
                         <i class="icon-info-sign" @click=${() => this.itemNameSelected = group.name}></i>
                     </div>
                 </div>
@@ -187,6 +213,20 @@ export default class Treeview extends HTMLElement {
                 `)}
             </ul>
         </li>`
+
+        this._moveButtonsTemplate = (item, parent) => {
+            const index = parent.movableChildren.indexOf(item);
+            const lastIndex = parent.movableChildren.length - 1;
+            return html`
+            <button type="button" class="layer-move layer-move-up"
+                title="${lizDict['tree.button.moveUp']}" aria-label="${lizDict['tree.button.moveUp']}"
+                ?disabled=${index <= 0}
+                @click=${(evt) => this._clickMove(evt, item, parent, index - 1)}>${ARROW_UP_ICON}</button>
+            <button type="button" class="layer-move layer-move-down"
+                title="${lizDict['tree.button.moveDown']}" aria-label="${lizDict['tree.button.moveDown']}"
+                ?disabled=${index < 0 || index >= lastIndex}
+                @click=${(evt) => this._clickMove(evt, item, parent, index + 1)}>${ARROW_DOWN_ICON}</button>`;
+        };
 
         this._rootTemplate = layerTreeRoot =>
             html`
@@ -208,12 +248,15 @@ export default class Treeview extends HTMLElement {
                 'layer.symbol.expanded.changed', 'ol-layer.added', 'ext-group.expanded.changed', 'ol-layer.removed', 'ext-group.removed',
                 'layer.visibility.changed', 'ol-layer.visibility.changed', 'ext-group.visibility.changed',
                 'ol-layer.wmsTitle.changed', 'ol-layer.icon.changed', 'ext-group.wmsTitle.changed',
+                'layers.order.changed',
             ]
         );
 
         mainEventDispatcher.addListener(
             this._onChange, ['resolution.changed']
         );
+
+        this._initReorder();
 
         // layertree has been created, fire corresponding event
         mainLizmap.lizmap3.events.triggerEvent('treecreated');
@@ -235,12 +278,360 @@ export default class Treeview extends HTMLElement {
                 'layer.symbology.changed',
                 'layer.visibility.changed',
                 'ol-layer.visibility.changed',
+                'layers.order.changed',
             ]
         );
+
+        this._cancelDrag();
+        document.removeEventListener('keydown', this._onKeyDown);
 
         mainEventDispatcher.removeListener(
             this._onChange, ['resolution.changed']
         );
+    }
+
+    /**
+     * Wire the buttons of the layers panel and the pointer events used to change the layers order
+     */
+    _initReorder() {
+        this._reorderButton = document.getElementById('layers-reorder');
+        this._resetButton = document.getElementById('layers-reorder-reset');
+        this._reorderButton?.addEventListener('click', () => this._setReorder(!this._reorder));
+        this._resetButton?.addEventListener('click', () => mainLizmap.state.layerTree.resetLayersOrder());
+        mainLizmap.state.layerTree.addListener(() => this._updateResetButton(), 'layers.order.changed');
+
+        this.addEventListener('pointermove', evt => this._movePointer(evt));
+        this.addEventListener('pointerup', evt => this._releasePointer(evt));
+        this.addEventListener('pointercancel', evt => this._releasePointer(evt));
+        // no native drag of the legend images while ordering
+        this.addEventListener('dragstart', evt => {
+            if (this._reorder) evt.preventDefault();
+        });
+        // the click ending a drag must not check or uncheck the layer
+        this.addEventListener('click', evt => {
+            if (this._suppressClick) {
+                this._suppressClick = false;
+                evt.preventDefault();
+                evt.stopPropagation();
+            }
+        }, true);
+        this._onKeyDown = evt => {
+            if (evt.key === 'Escape' && this._drag) {
+                this._cancelDrag();
+            }
+        };
+        document.addEventListener('keydown', this._onKeyDown);
+    }
+
+    /**
+     * Activate or deactivate the layers order edition
+     * @param {boolean} active - Edition activated
+     */
+    _setReorder(active) {
+        this._reorder = active;
+        this.classList.toggle('reorder', active);
+        if (this._reorderButton) {
+            this._reorderButton.classList.toggle('active', active);
+            this._reorderButton.setAttribute('aria-pressed', String(active));
+        }
+        if (this._resetButton) {
+            this._resetButton.hidden = !active;
+        }
+        this._updateResetButton();
+        if (!active) {
+            this._cancelDrag();
+        }
+        this._onChange();
+    }
+
+    /**
+     * The reset button is enabled only if the layers order has been changed
+     */
+    _updateResetButton() {
+        if (this._resetButton) {
+            this._resetButton.disabled = !mainLizmap.state.layerTree.layersOrderChanged;
+        }
+    }
+
+    /**
+     * Move a layer or a group with the arrow buttons
+     * @param {Event}                evt    - The click event
+     * @param {LayerTreeItemState}   item   - The layer or the group
+     * @param {LayerTreeGroupState}  parent - Its group
+     * @param {number}               index  - The new position
+     */
+    _clickMove(evt, item, parent, index) {
+        evt.stopPropagation();
+        const keyboard = evt.detail === 0;
+        parent.moveItem(item, index);
+        // with the keyboard, keep the focus on the moved item: same button,
+        // or the other one when it reached the top or the bottom
+        if (keyboard) {
+            const up = evt.currentTarget.classList.contains('layer-move-up');
+            requestAnimationFrame(() => {
+                const actions = this._itemElement(item.name)?.querySelector(':scope > div:not(.expandable) .layer-actions');
+                const same = actions?.querySelector(up ? '.layer-move-up' : '.layer-move-down');
+                const other = actions?.querySelector(up ? '.layer-move-down' : '.layer-move-up');
+                (same && !same.disabled ? same : other)?.focus();
+            });
+        }
+    }
+
+    /**
+     * Classes of the list element of a layer or a group
+     * @param {LayerTreeItemState}  item   - The layer or the group
+     * @param {LayerTreeGroupState} parent - Its group
+     * @returns {string} The classes
+     */
+    _itemClass(item, parent) {
+        return [this._isVisible(item) ? '' : 'not-visible', this._dragClass(item, parent)]
+            .filter(Boolean).join(' ');
+    }
+
+    /**
+     * Classes of a layer or a group while a layer or a group is dragged
+     * @param {LayerTreeItemState}  item   - The layer or the group
+     * @param {LayerTreeGroupState} parent - Its group
+     * @returns {string} The classes
+     */
+    _dragClass(item, parent) {
+        const drag = this._drag;
+        if (!drag || drag.parent !== parent) {
+            return '';
+        }
+        if (item === drag.item) {
+            return 'reorder-dragged';
+        }
+        const index = drag.others.indexOf(item);
+        if (index === drag.index) {
+            return 'reorder-drop-before';
+        }
+        if (drag.index === drag.others.length && index === drag.others.length - 1) {
+            return 'reorder-drop-after';
+        }
+        return '';
+    }
+
+    /**
+     * The list element of a layer or a group
+     * @param {string} name - The layer or group name
+     * @returns {?HTMLElement} The list element
+     */
+    _itemElement(name) {
+        return [...this.querySelectorAll('li[data-testid]')].find(li => li.dataset.testid === name) || null;
+    }
+
+    /**
+     * Start of a press on a layer or a group: it is dragged after a long press
+     * @param {Event}               evt    - The pointer event
+     * @param {LayerTreeItemState}  item   - The layer or the group
+     * @param {LayerTreeGroupState} parent - Its group
+     */
+    _pressItem(evt, item, parent) {
+        if (!this._reorder || evt.button !== 0) {
+            return;
+        }
+        // not from the checkbox, the buttons, the icons or the expander
+        if (evt.target.closest('input, button, a, .layer-actions, .expandable')) {
+            return;
+        }
+        this._cancelDrag();
+        const row = evt.currentTarget;
+        row.classList.add('reorder-pressed');
+        this._press = {
+            item, parent, row,
+            x: evt.clientX,
+            y: evt.clientY,
+            pointerId: evt.pointerId,
+            timer: setTimeout(() => this._startDrag(), DRAG_HOLD_DELAY),
+        };
+    }
+
+    /**
+     * Long press done: the layer or the group follows the pointer
+     */
+    _startDrag() {
+        const press = this._press;
+        if (!press) {
+            return;
+        }
+        this._press = null;
+        press.row.classList.remove('reorder-pressed');
+
+        // Copy of the layer or the group following the pointer
+        const rect = press.row.getBoundingClientRect();
+        const ghost = document.createElement('div');
+        ghost.className = 'lizmap-treeview-reorder-ghost';
+        const icon = press.row.querySelector('.node > img.legend');
+        if (icon) {
+            ghost.appendChild(icon.cloneNode(true));
+        }
+        const label = document.createElement('span');
+        label.textContent = press.row.querySelector('.node > label')?.textContent.trim() || press.item.name;
+        ghost.appendChild(label);
+        ghost.style.width = rect.width + 'px';
+        ghost.style.height = rect.height + 'px';
+        document.body.appendChild(ghost);
+
+        const siblings = press.parent.movableChildren;
+        this._drag = {
+            item: press.item,
+            parent: press.parent,
+            from: siblings.indexOf(press.item),
+            index: siblings.indexOf(press.item),
+            others: siblings.filter(sibling => sibling !== press.item),
+            ghost,
+            dx: press.x - rect.left,
+            dy: press.y - rect.top,
+            x: press.x,
+            y: press.y,
+            scroller: this._scrollParent(),
+            raf: 0,
+        };
+        this.style.setProperty('--reorder-gap', Math.round(rect.height) + 'px');
+        this.classList.add('reorder-dragging');
+        document.body.classList.add('lizmap-treeview-reorder-dragging');
+        window.getSelection()?.removeAllRanges();
+        try {
+            this.setPointerCapture(press.pointerId);
+        } catch {
+            // the pointer may already be released
+        }
+        this._onChange();
+        this._updateDrag();
+        this._autoScroll();
+    }
+
+    /**
+     * The pointer moves: follow it while dragging, or cancel the press
+     * @param {Event} evt - The pointer event
+     */
+    _movePointer(evt) {
+        if (this._press) {
+            if (Math.hypot(evt.clientX - this._press.x, evt.clientY - this._press.y) > DRAG_MOVE_TOLERANCE) {
+                this._cancelDrag();
+            }
+            return;
+        }
+        if (!this._drag) {
+            return;
+        }
+        evt.preventDefault();
+        this._drag.x = evt.clientX;
+        this._drag.y = evt.clientY;
+        this._updateDrag();
+    }
+
+    /**
+     * Move the copy of the dragged item and compute where it would be dropped
+     */
+    _updateDrag() {
+        const drag = this._drag;
+        if (!drag) {
+            return;
+        }
+        drag.ghost.style.left = (drag.x - drag.dx) + 'px';
+        drag.ghost.style.top = (drag.y - drag.dy) + 'px';
+
+        // the space shown for the drop is not part of the measured blocks
+        const gap = parseFloat(getComputedStyle(this).getPropertyValue('--reorder-gap')) || 0;
+        let index = 0;
+        for (const other of drag.others) {
+            const li = this._itemElement(other.name);
+            if (!li) continue;
+            const row = li.querySelector(':scope > div:not(.expandable)') || li;
+            const top = row.getBoundingClientRect().top;
+            let bottom = li.getBoundingClientRect().bottom;
+            if (li.classList.contains('reorder-drop-after')) {
+                bottom -= gap;
+            }
+            if (drag.y > (top + bottom) / 2) {
+                index++;
+            }
+        }
+        if (index !== drag.index) {
+            drag.index = index;
+            this._onChange();
+        }
+    }
+
+    /**
+     * Scroll the layers panel while the pointer is near its top or bottom
+     */
+    _autoScroll() {
+        const drag = this._drag;
+        if (!drag) {
+            return;
+        }
+        if (drag.scroller) {
+            const rect = drag.scroller.getBoundingClientRect();
+            let delta = 0;
+            if (drag.y < rect.top + 30) {
+                delta = -10;
+            } else if (drag.y > rect.bottom - 30) {
+                delta = 10;
+            }
+            if (delta) {
+                drag.scroller.scrollTop += delta;
+                this._updateDrag();
+            }
+        }
+        drag.raf = requestAnimationFrame(() => this._autoScroll());
+    }
+
+    /**
+     * The first scrollable parent of the layer tree
+     * @returns {?HTMLElement} The scrollable element
+     */
+    _scrollParent() {
+        for (let el = this.parentElement; el; el = el.parentElement) {
+            const overflowY = getComputedStyle(el).overflowY;
+            if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight) {
+                return el;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * End of the press or of the drag: move the dragged item
+     * @param {Event} evt - The pointer event
+     */
+    _releasePointer(evt) {
+        if (this._press) {
+            // a simple click
+            this._cancelDrag();
+            return;
+        }
+        const drag = this._drag;
+        if (!drag) {
+            return;
+        }
+        this._cancelDrag();
+        this._suppressClick = true;
+        setTimeout(() => { this._suppressClick = false; }, 0);
+        if (evt.type === 'pointerup' && drag.index !== drag.from) {
+            drag.parent.moveItem(drag.item, drag.index);
+        }
+    }
+
+    /**
+     * Cancel the press or the drag in progress
+     */
+    _cancelDrag() {
+        if (this._press) {
+            clearTimeout(this._press.timer);
+            this._press.row.classList.remove('reorder-pressed');
+            this._press = null;
+        }
+        if (this._drag) {
+            cancelAnimationFrame(this._drag.raf);
+            this._drag.ghost.remove();
+            this._drag = null;
+            this.classList.remove('reorder-dragging');
+            document.body.classList.remove('lizmap-treeview-reorder-dragging');
+            this._onChange();
+        }
     }
 
     set itemNameSelected(itemName) {

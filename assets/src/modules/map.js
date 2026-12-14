@@ -918,6 +918,19 @@ export default class map extends olMap {
             }, ['ext-group.removed']
         );
 
+        // The user changed the layers order: same zIndex rule as at the start
+        rootMapGroup.addListener(
+            () => {
+                for (const mapLayer of rootMapGroup.findMapLayers()) {
+                    // the single WMS layer is ordered by its dedicated class
+                    if (this.isSingleWMSLayer(mapLayer.name)) continue;
+                    const stateOlLayerAndMap = this._statesOlLayersandGroupsMap.get(mapLayer.name);
+                    if (!stateOlLayerAndMap) continue;
+                    stateOlLayerAndMap[1].setZIndex(layersCount - 1 - mapLayer.layerOrder);
+                }
+            }, ['layers.order.changed']
+        );
+
         mapState.addListener(
             evt => {
                 const view = this.getView();

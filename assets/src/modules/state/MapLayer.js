@@ -37,6 +37,44 @@ export const MapLayerLoadStatus = createEnum({
  * @class
  * @augments EventDispatcher
  */
+/**
+ * The layer states drawn for a map item, "group as layer" groups exploded
+ * @param {MapItemState} item - a map layer or a map group
+ * @returns {LayerLayerState[]} The layer states, without the layers unknown in the layers order
+ */
+function explodedLayersOf(item) {
+    let layers = [];
+    if (item instanceof MapGroupState) {
+        layers = item.findExplodedMapLayers();
+    } else if (item instanceof MapLayerState) {
+        const itemState = item.itemState;
+        if (itemState instanceof LayerGroupState && itemState.groupAsLayer) {
+            layers = itemState.findLayers();
+        } else if (itemState instanceof LayerLayerState) {
+            layers = [itemState];
+        }
+    }
+    return layers.filter(layer => layer.layerOrder >= 0);
+}
+
+/**
+ * Draw the layers of an item above the layers of another one.
+ *
+ * Only the orders of the layers of the two items are exchanged: the other layers keep
+ * their order, so a custom layers order defined in the QGIS project is respected.
+ * @param {MapItemState} upperItem - the item to draw above
+ * @param {MapItemState} lowerItem - the item to draw below
+ */
+function drawAbove(upperItem, lowerItem) {
+    const byOrder = (a, b) => a.layerOrder - b.layerOrder;
+    const upperLayers = explodedLayersOf(upperItem).sort(byOrder);
+    const lowerLayers = explodedLayersOf(lowerItem).sort(byOrder);
+    const orders = upperLayers.concat(lowerLayers).map(layer => layer.layerOrder).sort((a, b) => a - b);
+    upperLayers.concat(lowerLayers).forEach((layer, index) => {
+        layer.layerOrder = orders[index];
+    });
+}
+
 export class MapItemState extends EventDispatcher {
 
     /**
@@ -310,6 +348,7 @@ export class MapGroupState extends MapItemState {
                     group.addListener(this.dispatch.bind(this), 'layer.selection.token.changed');
                     group.addListener(this.dispatch.bind(this), 'layer.filter.changed');
                     group.addListener(this.dispatch.bind(this), 'layer.filter.token.changed');
+                    group.addListener(this.dispatch.bind(this), 'layers.order.changed');
                     this._items.push(group);
                 } else {
                     // Build group as layer
@@ -475,6 +514,63 @@ export class MapGroupState extends MapItemState {
         }
 
         return layers;
+    }
+
+    /**
+     * Move a child item to the position of another child item.
+     *
+     * The layers of the moved item are drawn above (moving up) or below (moving down)
+     * the layers of every child item it passes over and which is displayed in the
+     * layer tree. The order of the other layers does not change.
+     * @param {MapItemState} child  - the child item to move
+     * @param {MapItemState} target - the child item whose position is taken
+     * @throws {TypeError}  if an item is not a map item state
+     * @throws {RangeError} if an item is not a child of this group
+     * @fires MapGroupState#layers.order.changed
+     */
+    moveChild(child, target) {
+        if (!(child instanceof MapItemState) || !(target instanceof MapItemState)) {
+            throw new TypeError('The items to move must be map items!');
+        }
+        const from = this._items.indexOf(child);
+        if (from < 0) {
+            throw new RangeError('The item `' + child.name + '` is not a child of the group `' + this.name + '`!');
+        }
+        const to = this._items.indexOf(target);
+        if (to < 0) {
+            throw new RangeError('The item `' + target.name + '` is not a child of the group `' + this.name + '`!');
+        }
+        if (from === to) {
+            return;
+        }
+
+        const step = to > from ? 1 : -1;
+        for (let index = from + step; index !== to + step; index += step) {
+            const passed = this._items[index];
+            // Items hidden from the layer tree keep their order
+            if (!(passed instanceof MapItemState) || passed.displayInLayerTree === false) {
+                continue;
+            }
+            if (step > 0) {
+                drawAbove(passed, child);
+            } else {
+                drawAbove(child, passed);
+            }
+        }
+        this._items.splice(from, 1);
+        this._items.splice(to, 0, child);
+
+        /**
+         * Map layers order changed
+         * @event MapGroupState#layers.order.changed
+         * @property {string} name  - the moved item name
+         * @property {string} group - the name of the group of the moved item
+         */
+        this.dispatch({
+            type: 'layers.order.changed',
+            name: child.name,
+            group: this.name,
+        });
     }
 
     /**
@@ -780,6 +876,67 @@ export class MapRootState extends MapGroupState {
      */
     constructor(layerGroupState) {
         super(layerGroupState);
+
+        // Initial order, to restore the order of the project
+        this._initialItems = new Map();
+        for (const group of [this, ...this.findMapLayersAndGroups().filter(item => item instanceof MapGroupState)]) {
+            this._initialItems.set(group, [...group._items]);
+        }
+        this._initialLayersOrder = new Map(
+            this.findExplodedMapLayers().map(layer => [layer, layer.layerOrder])
+        );
+    }
+
+    /**
+     * The layers order has been changed by the user
+     * @type {boolean}
+     */
+    get layersOrderChanged() {
+        for (const [layer, layerOrder] of this._initialLayersOrder) {
+            if (layer.layerOrder !== layerOrder) {
+                return true;
+            }
+        }
+        for (const [group, items] of this._initialItems) {
+            const current = group._items.filter(item => items.includes(item));
+            if (current.some((item, index) => item !== items[index])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Restore the layers order of the project.
+     * The items added after the start, like the external groups, keep their position.
+     * @fires MapRootState#layers.order.changed
+     */
+    resetLayersOrder() {
+        for (const [group, items] of this._initialItems) {
+            const known = group._items.filter(item => items.includes(item));
+            const ordered = items.filter(item => known.includes(item));
+            let index = 0;
+            group._items = group._items.map(item => items.includes(item) ? ordered[index++] : item);
+        }
+        for (const [layer, layerOrder] of this._initialLayersOrder) {
+            if (layerOrder >= 0) {
+                layer.layerOrder = layerOrder;
+            }
+        }
+
+        /**
+         * Map layers order changed
+         * @event MapRootState#layers.order.changed
+         * @property {string}  name  - the root name
+         * @property {string}  group - the root name
+         * @property {boolean} reset - the order of the project has been restored
+         */
+        this.dispatch({
+            type: 'layers.order.changed',
+            name: this.name,
+            group: this.name,
+            reset: true,
+        });
     }
 
     /**

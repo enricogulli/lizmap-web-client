@@ -715,6 +715,33 @@ export class LayerLayerState extends LayerItemState {
     }
 
     /**
+     * Set the layer order, from top (0) to bottom
+     * @param {number} val - the new layer order
+     * @throws {TypeError}  if the value is not an integer
+     * @throws {RangeError} if the value is negative
+     */
+    set layerOrder(val) {
+        if (!Number.isInteger(val)) {
+            throw new TypeError('The layer order must be an integer! `' + val + '` provided.');
+        }
+        if (val < 0) {
+            throw new RangeError('The layer order must be positive or zero! `' + val + '` provided.');
+        }
+
+        // No changes
+        if (this._layerOrder === val) {
+            return;
+        }
+        this._layerOrder = val;
+
+        this.dispatch({
+            type: 'layer.order.changed',
+            name: this.name,
+            layerOrder: this.layerOrder,
+        });
+    }
+
+    /**
      * The layer extent
      * @type {Extent}
      */
@@ -1320,7 +1347,6 @@ export class LayerGroupState extends LayerItemState {
             this._checked = true;
         }
         this._items = [];
-        this._layerOrder = -1;
         for (const layerTreeItem of layerTreeGroupCfg.getChildren()) {
             const cfg = layerTreeItem.layerConfig;
             if (cfg == null) {
@@ -1386,18 +1412,19 @@ export class LayerGroupState extends LayerItemState {
     }
 
     /**
-     * Layer type from top to bottom
+     * Layer type from top to bottom: the order of its upper layer
+     *
+     * Not cached: the order of the layers can be changed by the user.
      * @type {number}
      */
     get layerOrder() {
-        if (this._layerOrder == -1) {
-            for (const layer of this.findLayers()) {
-                if (this._layerOrder == -1 || layer.layerOrder < this._layerOrder) {
-                    this._layerOrder = layer.layerOrder;
-                }
+        let layerOrder = -1;
+        for (const layer of this.findLayers()) {
+            if (layerOrder == -1 || layer.layerOrder < layerOrder) {
+                layerOrder = layer.layerOrder;
             }
         }
-        return this._layerOrder;
+        return layerOrder;
     }
 
     /**

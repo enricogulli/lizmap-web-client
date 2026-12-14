@@ -198,6 +198,14 @@ export class LayerTreeItemState extends EventDispatcher {
     }
 
     /**
+     * The parent layer tree group, null for the root
+     * @type {?LayerTreeGroupState}
+     */
+    get parentGroup() {
+        return this._parentGroupState;
+    }
+
+    /**
      * Layer tree item is expanded
      * @type {boolean}
      */
@@ -343,6 +351,59 @@ export class LayerTreeGroupState extends LayerTreeItemState {
         for (const item of this._items) {
             yield item;
         }
+    }
+
+    /**
+     * Layers and groups of this group that can be moved, in the layer tree order
+     * (the external groups are not part of them)
+     * @type {LayerTreeItemState[]}
+     */
+    get movableChildren() {
+        return this._items.filter(item => item instanceof LayerTreeItemState);
+    }
+
+    /**
+     * Move a child layer or group to a new position in this group.
+     *
+     * The map follows: the moved item is drawn above (moving up) or below (moving down)
+     * the items it passes over. Printing and popups use the same order.
+     * @param {LayerTreeItemState} item  - the child layer or group to move
+     * @param {number}             index - the new position among the movable children, 0 at the top
+     * @throws {TypeError}  if the item is not a layer tree item or the index not an integer
+     * @throws {RangeError} if the item is not a child of this group or the index out of range
+     * @fires MapGroupState#layers.order.changed
+     */
+    moveItem(item, index) {
+        if (!(item instanceof LayerTreeItemState)) {
+            throw new TypeError('The item to move must be a layer tree item!');
+        }
+        if (!Number.isInteger(index)) {
+            throw new TypeError('The position must be an integer! `' + index + '` provided.');
+        }
+        const siblings = this.movableChildren;
+        const from = siblings.indexOf(item);
+        if (from < 0) {
+            throw new RangeError('The item `' + item.name + '` is not a child of the group `' + this.name + '`!');
+        }
+        if (index < 0 || index >= siblings.length) {
+            throw new RangeError('The position must be between 0 and ' + (siblings.length - 1) + '! `' + index + '` provided.');
+        }
+        if (index === from) {
+            return;
+        }
+        const target = siblings[index];
+        const mapGroup = this.mapItemState;
+        if (!mapGroup.children.includes(item.mapItemState) || !mapGroup.children.includes(target.mapItemState)) {
+            throw new RangeError('The item `' + item.name + '` cannot be moved in the map group `' + this.name + '`!');
+        }
+
+        // The layer tree is reordered before the map, which dispatches the event
+        const itemIndex = this._items.indexOf(item);
+        const targetIndex = this._items.indexOf(target);
+        this._items.splice(itemIndex, 1);
+        this._items.splice(targetIndex, 0, item);
+
+        mapGroup.moveChild(item.mapItemState, target.mapItemState);
     }
 
     /**
@@ -669,5 +730,35 @@ export class TreeRootState extends LayerTreeGroupState {
 
         mapGroupState.addListener(this.dispatch.bind(this), 'ext-group.added');
         mapGroupState.addListener(this.dispatch.bind(this), 'ext-group.removed');
+        mapGroupState.addListener(this.dispatch.bind(this), 'layers.order.changed');
+
+        // Initial order, to restore the order of the project
+        this._initialItems = new Map();
+        for (const group of [this, ...this.findTreeLayersAndGroups().filter(item => item instanceof LayerTreeGroupState)]) {
+            this._initialItems.set(group, [...group._items]);
+        }
+    }
+
+    /**
+     * The layers order has been changed by the user
+     * @type {boolean}
+     */
+    get layersOrderChanged() {
+        return this.mapItemState.layersOrderChanged;
+    }
+
+    /**
+     * Restore the layers order of the project, in the layer tree and on the map.
+     * The items added after the start, like the external groups, keep their position.
+     * @fires MapRootState#layers.order.changed
+     */
+    resetLayersOrder() {
+        for (const [group, items] of this._initialItems) {
+            const known = group._items.filter(item => items.includes(item));
+            const ordered = items.filter(item => known.includes(item));
+            let index = 0;
+            group._items = group._items.map(item => items.includes(item) ? ordered[index++] : item);
+        }
+        this.mapItemState.resetLayersOrder();
     }
 }

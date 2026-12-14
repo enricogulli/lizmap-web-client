@@ -4175,6 +4175,98 @@ lizmap-treeview .node:hover .icon-info-sign {
   visibility: visible;
 }
 
+/* Layers order edition */
+#switcher-layers-actions button#layers-reorder.active {
+  background-color: #0094D6;
+}
+
+lizmap-treeview .layer-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  color: #555;
+  background: transparent;
+  border: 1px solid gray;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+lizmap-treeview .layer-move svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+lizmap-treeview .layer-move:hover:not(:disabled) {
+  color: #000;
+  background-color: #E9ECEF;
+}
+
+lizmap-treeview .layer-move:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+lizmap-treeview.reorder,
+body.lizmap-treeview-reorder-dragging {
+  user-select: none;
+}
+
+lizmap-treeview.reorder li > div:not(.expandable),
+lizmap-treeview.reorder li > div:not(.expandable) label,
+lizmap-treeview.reorder-dragging,
+lizmap-treeview.reorder-dragging * {
+  cursor: move;
+}
+
+lizmap-treeview li > div.reorder-pressed {
+  background-color: rgb(0 148 214 / 12%);
+  border-radius: 4px;
+}
+
+/* The dragged item leaves the tree but keeps its width: the panel does not resize */
+lizmap-treeview li.reorder-dragged {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Where the dragged item will be dropped */
+lizmap-treeview li.reorder-drop-before::before,
+lizmap-treeview li.reorder-drop-after::after {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  height: var(--reorder-gap, 26px);
+  margin: 2px 0;
+  background-color: rgb(0 148 214 / 6%);
+  border: 2px dashed #0094D6;
+  border-radius: 4px;
+}
+
+/* Copy of the dragged item following the pointer */
+.lizmap-treeview-reorder-ghost {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
+  background-color: #FFF;
+  border: 1px solid #0094D6;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 25%);
+  pointer-events: none;
+}
+
 lizmap-treeview a[href=""] {
   visibility: hidden;
 }

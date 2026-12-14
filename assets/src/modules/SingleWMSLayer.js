@@ -179,6 +179,19 @@ export default class SingleWMSLayer {
             ['layer.visibility.changed','group.visibility.changed','layer.symbol.checked.changed', 'layer.style.changed', 'layer.selection.token.changed', 'layer.filter.token.changed', 'layer.opacity.changed', 'group.opacity.changed']
         );
 
+        // register listener for the layers order changed by the user:
+        // the map layers are requested from bottom to top
+        mainLizmap.state.rootMapGroup.addListener(
+            () => {
+                this._mapLayers.sort((a, b) =>
+                    this._singleWMSLayerList.get(b).layerOrder - this._singleWMSLayerList.get(a).layerOrder
+                );
+                this._orderedLayers = this._baseLayers.concat(this._mapLayers);
+                this.updateMap();
+            },
+            ['layers.order.changed']
+        );
+
         // register listener for base layers
         mainLizmap.state.baseLayers.addListener(
             () => {

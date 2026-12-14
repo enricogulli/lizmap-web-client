@@ -23,6 +23,11 @@ with some extra keywords: backend, tests, test, translation, funders, important
 * **Panels**: choose the panel opened at startup in the left, mini, right and bottom panels, or keep them closed
 * **JavaScript**: new `lizMap.mainLizmap.docks` API to open and close the panels from a script,
   and `lizMap.mainLizmap.state.docks` to know their state and listen to their events
+* **Layer tree**: change the layers order from the layer tree, with arrows or by dragging a layer or a group
+  after a long press. The map, the print and the popups follow the new order, and the order of the project
+  can be restored
+* **JavaScript**: new `moveItem` method of the layer tree groups, `resetLayersOrder` of
+  `lizMap.mainLizmap.state.layerTree` and `layers.order.changed` event
 
 ### Changed
 

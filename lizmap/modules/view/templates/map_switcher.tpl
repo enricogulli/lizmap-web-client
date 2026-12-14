@@ -4,6 +4,10 @@
         "icon-resize-full icon-white"></i></button>
         <button class="btn btn-sm" id="layers-fold-all" title="{@view~map.switcher.layers.collapse.title@}"><i class=
         "icon-resize-small icon-white"></i></button>
+        <button class="btn btn-sm" id="layers-reorder" title="{@view~map.switcher.layers.reorder.title@}" aria-pressed="false"><i class=
+        "icon-resize-vertical icon-white"></i></button>
+        <button class="btn btn-sm" id="layers-reorder-reset" title="{@view~map.switcher.layers.reorder.reset.title@}" hidden><i class=
+        "icon-refresh icon-white"></i></button>
         <button class="btn btn-sm" id="layerActionUnfilter" style="display:none;" title="{@view~map.switcher.layer.unfilter.title@}"><i class="icon-filter icon-white"></i></button>
     </div>
     <div class="menu-content">
